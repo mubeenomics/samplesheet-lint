@@ -1,0 +1,85 @@
+# Design
+
+## Parsing honesty
+
+A linter that misparses is worse than no linter: it blesses a sheet the
+pipeline will choke on. So the parser does only what it can do honestly:
+
+- **One delimiter, sniffed from the header.** A header mixing commas and tabs
+  fails S2 instead of guessing; a single-column header is not a sheet. Once
+  sniffed, the delimiter is fixed for the whole file.
+- **No RFC 4180 CSV parser.** A quoted field means embedded delimiters, and
+  splitting it with `IFS` would silently shift every later column. Any `"` in
+  a field fails S5 with the first quote's line number and a concrete
+  remediation: *convert the sheet to TSV*. TSV's rule (a tab is a separator, a
+  newline ends a row) is what `bash` can honor without a real parser, and it
+  covers every sheet the nf-core/Nextflow ecosystem actually ships.
+- **Trailing empty fields are padded from the delimiter count.** Bash's
+  `read` drops trailing empty fields under a non-whitespace IFS; without the
+  pad, `s1,GRCh38,` would read as two fields and S4 would fail an honest row.
+- **CRLF is tolerated, not normalized away silently.** A trailing `\r` breaks
+  string comparisons downstream, so the read strips it *and* records a WARN —
+  the sheet is usable, but you should know.
+- **Blank lines are not rows**, and misaligned rows (S4) are skipped by every
+  column check: a short row's values are shifted, and reporting findings from
+  shifted values would invent problems the sheet doesn't have.
+
+## Severity philosophy
+
+Each finding is a logshuru check status mapped onto a severity, following the
+ecosystem's rule of thumb:
+
+- **FAIL** when the pipeline would break or silently do the wrong thing:
+  duplicate sample IDs, cross-row FASTQ reuse (P5), missing files, ragged
+  rows.
+- **WARN** when a human should look but nothing is provably wrong: CRLF
+  endings, whitespace at field edges, charset deviations Nextflow tolerates,
+  a suspicious R1/R2 filename orientation.
+- **SKIP** when a check was deliberately not run (`--no-files`) — never a
+  silent omission; the table says so.
+
+`--strict` promotes WARN to failure for CI. `--allow-duplicates` is the one
+deliberate downgrade: some pipelines legitimately repeat sample IDs (lane
+merges), so the default FAIL can be softened to a WARN rather than the check
+being dropped.
+
+## Exit-code contract
+
+| Code | Meaning |
+| --- | --- |
+| 0 | The summary found no failures (warnings pass unless `--strict`) |
+| 1 | The summary found at least one failure, or `--strict` saw warnings |
+| 2 | Usage error, decided before any logging exists |
+
+The summary tally — not individual records — owns the exit decision, exactly
+like idat2vcf's dry-run preflight: `report_summary "$SHEET preflight"`
+returns 1 iff the failed count is nonzero, and the script exits on that. This
+keeps one source of truth for "did the sheet pass", so text and JSON modes,
+audit-file copies, and the exit status can never disagree.
+
+Findings per category are capped in the table (three examples, then
+`; and K more`; ten missing files) because a broken sheet with 400 bad rows
+should produce a readable report, not a wall. The uncapped lists are one
+`LOG_LEVEL=DEBUG` away.
+
+## Why vendored, single-file
+
+- **The report layer is first-party.** `lib/logshuru/` is a byte-for-byte
+  copy of logshuru v2.3.0 with `SHA256SUMS` and a provenance README — the
+  idat2vcf layout. The script finds it beside a checkout first, then at
+  `$HOME/.local/share/samplesheet-lint/logshuru/logshuru.sh`.
+- **No runtime dependencies beyond Bash 4.2+.** A preflight tool runs before
+  the environment is provisioned; `curl | bash`-installed Python or jq
+  dependencies would be one broken venv away from not running at all. jq
+  appears only in the *tests*, as an independent oracle for JSON mode.
+- **Distribution is the script plus a checksum.** Release assets are
+  `samplesheet-lint.sh` and `SHA256SUMS`; the README's install block verifies
+  the download before `install -m 755`.
+
+## Report provenance
+
+The table shape — `== Section ==` headers, `[ OK ]/[WARN]/[FAIL]` records, a
+`<label>: N ok, N warnings, N failed` summary — is idat2vcf's dry-run preflight
+table, implemented through logshuru's `report`/`report_summary` contract. The
+ecosystem shares one report grammar so a reader who knows one tool's preflight
+can read any of them.

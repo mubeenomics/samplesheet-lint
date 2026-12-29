@@ -1,0 +1,7 @@
+# Local tooling scratch space
+.tools/
+
+# Editor and OS noise
+*.swp
+*~
+.DS_Store
