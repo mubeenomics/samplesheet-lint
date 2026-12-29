@@ -17,13 +17,13 @@ setup() {
 	run bash "$LINT" --json --no-files "$FIXTURES/clean.csv"
 	[ "$status" -eq 0 ]
 	printf '%s\n' "$output" | jq -s -e '
-		length == 20 and
+		length == 21 and
 		(all(.[]; .status != null and .level != null and .message != null)) and
 		(.[-1].status == "summary") and
 		(.[-1].level == "INFO") and
 		(.[-1].message == "clean.csv preflight: 15 ok, 0 warnings, 0 failed; fixes applied: 0, skipped: 1") and
 		([.[] | select(.status == "section") | .message] ==
-			["Structure", "Sample identifiers", "Read pairs"])
+			["Structure", "Sample identifiers", "Read pairs", "Summary"])
 	' >/dev/null
 }
 

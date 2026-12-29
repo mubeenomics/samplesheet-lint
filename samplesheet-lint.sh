@@ -988,9 +988,12 @@ fi
 # SUMMARY
 # ==============================================================================
 
-# The summary tally owns the exit decision. --strict additionally promotes
-# the local warning count, and its note goes to stderr so the table on
-# stdout stays machine-parseable.
+# The summary tally owns the exit decision. Its own section separates the
+# tally from the last check section without a bare newline: a section
+# record reaches JSON mode and LOGSHURU_FILE copies too. --strict
+# additionally promotes the local warning count, and its note goes to
+# stderr so the table on stdout stays machine-parseable.
+check section 'Summary'
 summary_status=0
 report_summary "${SHEET##*/} preflight" || summary_status=$?
 if ((summary_status != 0)); then

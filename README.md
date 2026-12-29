@@ -87,6 +87,7 @@ A clean sheet exits 0:
   [ OK ] LF line endings, no quoted fields
   [ OK ] all 3 data rows have 3 fields
 ...
+== Summary ==
 samplesheet.csv preflight: 15 ok, 0 warnings, 0 failed; fixes applied: 0, skipped: 1
 ```
 
@@ -100,6 +101,7 @@ A broken sheet fails with one record per finding and exit 1:
   [FAIL] fastq_1 has 4 populated cell(s) but fastq_2 has 3
   [FAIL] 1 FASTQ value(s) referenced by more than one row; first: 'sampleB_R1_001.fastq.gz' (lines 3, 4)
 
+== Summary ==
 paired-broken.csv preflight: 11 ok, 0 warnings, 4 failed; fixes applied: 0, skipped: 1
 ```
 

@@ -12,6 +12,7 @@ statuses: `ok`, `warn`, `fail`, `skip`, `section` (see
   [WARN] CRLF line endings in 2 line(s); read as LF
   [FAIL] 1 of 3 data rows have a field count other than 3; first: line 4 (2 fields)
 
+== Summary ==
 broken.csv preflight: 7 ok, 3 warnings, 5 failed; fixes applied: 0, skipped: 1
 ```
 
@@ -98,5 +99,6 @@ runs whatever the active schema is.
   at `LOG_LEVEL=DEBUG`.
 - **One record per category:** a sheet with twelve duplicate IDs gets one FAIL
   record, not twelve.
-- **Sections render in catalog order** with a blank line between them; the
-  summary line closes the table.
+- **Sections render in catalog order** with a blank line between them; a final
+  `Summary` section holds the tally line, separated from the last check
+  section by that blank line.
