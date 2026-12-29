@@ -23,9 +23,11 @@ pipeline will choke on. So the parser does only what it can do honestly:
   the sheet is usable, but you should know.
 - **Bytes that cannot be read honestly stop the sheet.** A NUL byte vanishes
   in every `read`, so the checks would validate a mutated copy of the sheet:
-  S5 fails with the NUL's line number instead. A CR with no LF after it is a
-  classic-Mac ending — in the header the whole sheet reads as one line and S2
-  refuses before a delimiter is even sniffed; inside a data line it merges
+  it refuses at S2, before the delimiter is sniffed — a header that cannot be
+  read honestly is never mislabeled "no delimiter" (a UTF-16 sheet is a NUL
+  sheet). A CR with no LF after it is a classic-Mac ending: in the header the
+  whole sheet reads as one line and S2 refuses (a lone stray CR in an
+  otherwise LF header gets its own message); inside a data line it merges
   rows, and S5 refuses.
 - **A UTF-8 BOM is stripped and reported**, the way CRLF is: Excel exports
   carry one, the first column still reads as `sample`, and the WARN says the

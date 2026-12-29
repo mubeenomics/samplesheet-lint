@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 
 # Structure checks: delimiter sniffing (S2), header problems (S3), row field
-# counts (S4), and the S5 byte-level refusals (NUL bytes, stray CR, quoted
-# CSV), plus the paths that stop the sheet from being parsed at all.
+# counts (S4), and the byte-level refusals that stop the sheet — NUL bytes
+# and CR in the header at S2, stray CR in data lines and quoted CSV at S5.
 
 bats_require_minimum_version 1.5.0
 
@@ -178,13 +178,42 @@ setup() {
 
 @test "a NUL byte fails with its line instead of vanishing" {
 	# Bash read drops NUL silently: without the probe the checks would
-	# validate the mutated value 'ab.fq.gz' and pass the sheet clean.
+	# validate the mutated value 'ab.fq.gz' and pass the sheet clean. The
+	# refusal sits at S2, before the header parse can claim a header the
+	# file does not have.
 	printf 'sample,fastq_1,fastq_2\ns1,a\x00b.fq.gz,c.fq.gz\n' \
 		>"$BATS_TEST_TMPDIR/nul.csv"
 	run bash "$LINT" --no-files "$BATS_TEST_TMPDIR/nul.csv"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"[FAIL] NUL byte on line 2; the sheet must be plain text"* ]]
-	[[ "$output" == *"[SKIP] row checks skipped: line reads drop NUL bytes silently"* ]]
+	[[ "$output" == *"[SKIP] sheet not parsed further: line reads drop NUL bytes silently"* ]]
+	[[ "$output" != *"header parsed"* ]]
 	[[ "$output" != *"Sample identifiers"* ]]
-	[[ "$output" == *"nul.csv preflight: 2 ok, 0 warnings, 1 failed"* ]]
+	[[ "$output" == *"nul.csv preflight: 0 ok, 0 warnings, 1 failed"* ]]
+}
+
+@test "a UTF-16 sheet is refused as binary, not as delimiter-less" {
+	# Excel's "Unicode" export is UTF-16: every second byte is NUL, and
+	# the refusal must name the NUL, not the missing delimiter.
+	printf '\xFF\xFEs\x00a\x00m\x00p\x00l\x00e\x00\n\x00' \
+		>"$BATS_TEST_TMPDIR/utf16.csv"
+	run bash "$LINT" --no-files "$BATS_TEST_TMPDIR/utf16.csv"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"[FAIL] NUL byte on line 1; the sheet must be plain text"* ]]
+	[[ "$output" != *"no comma or tab delimiter"* ]]
+	[[ "$output" == *"utf16.csv preflight: 0 ok, 0 warnings, 1 failed"* ]]
+}
+
+@test "a stray CR inside the header names the header, not the endings" {
+	# An LF-separated sheet with one CR inside a header field is not
+	# CR-only: the refusal must not claim the sheet reads as one line.
+	printf 'sample\rX,fastq_1,fastq_2\ns1,a.fq.gz,b.fq.gz\n' \
+		>"$BATS_TEST_TMPDIR/stray-cr.csv"
+	run bash "$LINT" --no-files "$BATS_TEST_TMPDIR/stray-cr.csv"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"[FAIL] stray CR inside the header (line 1); convert the sheet to LF or CRLF"* ]]
+	[[ "$output" == *"[SKIP] sheet not parsed further: the header line contains a CR"* ]]
+	[[ "$output" != *"classic Mac"* ]]
+	[[ "$output" != *"Sample identifiers"* ]]
+	[[ "$output" == *"stray-cr.csv preflight: 0 ok, 0 warnings, 1 failed"* ]]
 }

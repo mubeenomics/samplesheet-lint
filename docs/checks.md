@@ -36,13 +36,14 @@ record exists.
 | ID | Severity | Condition | Remediation |
 | --- | --- | --- | --- |
 | S1 | exit 2 | Sheet missing, unreadable, empty, or its first line blank | Fix the path or the file; this fails at argument time, before any logging |
+| S2 | fail | A NUL byte anywhere in the sheet — a UTF-16 export is a NUL sheet, not a delimiter-less one | Re-export the sheet as plain text; line reads drop NUL silently |
 | S2 | fail | Header mixes `,` and `\t`, or contains neither delimiter | Save the sheet as pure CSV or pure TSV; a single-column sheet is not a sheet |
 | S2 | fail | CR-only (classic Mac) line endings: the whole sheet reads as one line | Convert the sheet to LF or CRLF |
+| S2 | fail | A stray CR inside an otherwise LF-separated header | Remove the CR or convert the sheet to LF or CRLF |
 | S3 | fail | Duplicate column name, or an empty column name | Rename the duplicate or fill the empty name |
 | S4 | fail | A data row's field count differs from the header's | Fix the row; line numbers and both counts are in the message |
 | S5 | warn | CRLF line endings (read as LF) | None needed; convert to LF if other tools complain |
 | S5 | warn | UTF-8 BOM on line 1 (stripped before parsing) | None needed; re-save without a BOM if another tool chokes |
-| S5 | fail | A NUL byte anywhere in the sheet | Re-export the sheet as plain text; line reads drop NUL silently |
 | S5 | fail | A CR without LF inside a data line | Convert to LF or CRLF; CR-terminated rows read as merged lines |
 | S5 | fail | A `"` in a CSV field — quoted CSV cannot be split honestly | Convert the sheet to TSV (the message names the first quote's line); TSV quotes are literal and pass |
 
@@ -52,11 +53,11 @@ Records: `header delimiter: comma (CSV)` / `tab (TSV)`,
 `all N data rows have M fields`, `no data rows (header only)`.
 
 **Stop rules:** an S2 failure emits `sheet not parsed further: ...` and nothing
-downstream runs — no delimiter, or a sheet that reads as a single line, means
-no honest row. A byte-level refusal (NUL, stray CR, quoted CSV) emits
-`row checks skipped: ...`; only Structure runs. Misaligned rows (S4) are
-skipped by every column check, so a short row's shifted values never invent
-identifier or pair findings.
+downstream runs — no delimiter, a NUL byte, or a header line that cannot be
+read honestly means no honest row. A row-level refusal (stray CR in a data
+line, quoted CSV) emits `row checks skipped: ...`; only Structure runs.
+Misaligned rows (S4) are skipped by every column check, so a short row's
+shifted values never invent identifier or pair findings.
 
 ## Sample identifiers (both schemas)
 

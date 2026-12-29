@@ -358,11 +358,21 @@ header_commas=$((${#HEADER} - ${#header_commas}))
 header_tabs=${HEADER//$'\t'/}
 header_tabs=$((${#HEADER} - ${#header_tabs}))
 ROW_CHECKS=false
+# A NUL byte refuses before anything is sniffed: a header that cannot be
+# read honestly has no delimiter worth reporting either — a UTF-16 sheet
+# is a NUL sheet, not a "no delimiter" one.
+if ((NUL_LINE > 0)); then
+	check fail "NUL byte on line $NUL_LINE; the sheet must be plain text"
+	check skip 'sheet not parsed further: line reads drop NUL bytes silently'
 # CR-only endings read the whole sheet as one line: the "header" is the
-# file, so there is no honest delimiter to sniff or parse.
-if [[ $CR_HEADER == true ]]; then
+# file, so there is no honest delimiter to sniff or parse. A lone stray
+# CR in an otherwise LF-separated header gets its own name.
+elif [[ $CR_HEADER == true && $LINE_NO -eq 1 ]]; then
 	check fail 'CR-only line endings (classic Mac); convert the sheet to LF or CRLF'
 	check skip 'sheet not parsed further: the sheet reads as a single line'
+elif [[ $CR_HEADER == true ]]; then
+	check fail 'stray CR inside the header (line 1); convert the sheet to LF or CRLF'
+	check skip 'sheet not parsed further: the header line contains a CR'
 elif ((header_commas > 0 && header_tabs > 0)); then
 	check fail 'header is ambiguous: it contains both comma and tab delimiters'
 	check skip 'sheet not parsed further: no single delimiter could be honored'
@@ -414,10 +424,11 @@ if [[ $ROW_CHECKS == true ]]; then
 		check ok "header parsed: $HEADER_FIELD_COUNT columns (${HEADER_FIELDS[*]})"
 	fi
 
-	# S5: line endings, byte marks, and quoting. A NUL byte, a CR inside
-	# a data line, or quoted CSV is refused honestly rather than linted
-	# wrong: one FAIL, then no row checks at all. Quotes only matter in
-	# CSV — in TSV a raw " is an ordinary character the split honors.
+	# S5: line endings, byte marks, and quoting. A CR inside a data line
+	# or quoted CSV is refused honestly rather than linted wrong: one
+	# FAIL, then no row checks at all. Quotes only matter in CSV — in TSV
+	# a raw " is an ordinary character the split honors. A NUL byte or a
+	# CR in the header refuses at S2, before this section can run.
 	QUOTE_LINE=0
 	if [[ $DELIM == ',' ]]; then
 		if [[ $HEADER == *\"* ]]; then
@@ -437,11 +448,7 @@ if [[ $ROW_CHECKS == true ]]; then
 	if [[ $BOM_PRESENT == true ]]; then
 		check warn 'UTF-8 BOM on line 1; stripped before parsing'
 	fi
-	if ((NUL_LINE > 0)); then
-		check fail "NUL byte on line $NUL_LINE; the sheet must be plain text"
-		check skip 'row checks skipped: line reads drop NUL bytes silently'
-		ROW_CHECKS=false
-	elif ((CR_ROW_COUNT > 0)); then
+	if ((CR_ROW_COUNT > 0)); then
 		check fail "CR line endings without LF in $CR_ROW_COUNT data line(s); convert the sheet to LF or CRLF"
 		check skip 'row checks skipped: CR-terminated rows read as merged lines'
 		ROW_CHECKS=false
