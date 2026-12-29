@@ -37,7 +37,8 @@ usage() {
 	printf '  --no-files          Skip file-existence and glob-expansion checks\n'
 	printf '  --files-root DIR    Base directory for relative paths (default: sheet directory)\n'
 	printf '  --json              Emit JSON Lines (shorthand for LOGSHURU_FORMAT=json)\n'
-	printf '  --version           Print the version and exit\n'
+	printf '  --version, -V       Print the version and exit\n'
+	printf '  --help, -h          Print this usage and exit\n'
 	printf 'Exit: 0 clean (warnings pass unless --strict), 1 failed checks, 2 usage error.\n'
 }
 
@@ -169,10 +170,29 @@ elif [[ ! -d $FILES_ROOT ]]; then
 	exit 2
 fi
 
+# A NUL byte cannot survive a line read: Bash drops it silently and every
+# check would validate a mutated copy of the sheet. Probe before parsing
+# and keep the line it lands on — read -d '' stops at a NUL (status 0) or
+# at EOF (status 1), and the bytes before it count the lines.
+NUL_LINE=0
+NUL_PREFIX=''
+if IFS= read -r -d '' NUL_PREFIX <"$SHEET"; then
+	nls=${NUL_PREFIX//[!$'\n']/}
+	NUL_LINE=$((${#nls} + 1))
+fi
+NUL_PREFIX=''
+
 # An empty header line cannot become a table: it is an unparseable header.
 HEADER_LINE=''
 IFS= read -r HEADER_LINE <"$SHEET" || true
 HEADER_LINE=${HEADER_LINE%$'\r'}
+# Excel exports often prepend a UTF-8 byte-order mark: strip it so the
+# first column reads as its real name, and flag it for Structure to report.
+BOM_PRESENT=false
+if [[ $HEADER_LINE == $'\xEF\xBB\xBF'* ]]; then
+	HEADER_LINE=${HEADER_LINE#$'\xEF\xBB\xBF'}
+	BOM_PRESENT=true
+fi
 if [[ -z ${HEADER_LINE//[[:space:]]/} ]]; then
 	printf 'ERROR: unparseable header: the first line of %s is empty\n' "$SHEET" >&2
 	exit 2
@@ -202,6 +222,9 @@ fi
 
 # One record per finding. The local warning tally is what --strict promotes:
 # logshuru's counters are private, and report_summary only reports failures.
+# report's own status is deliberately ignored: a failed write (closed pipe,
+# full disk on LOGSHURU_FILE) must not abort the run mid-table — the summary
+# record still runs and still owns the exit status.
 WARNING_COUNT=0
 check() {
 	local status=$1
@@ -288,14 +311,29 @@ ROW_LINE_NOS=()
 HEADER=''
 LINE_NO=0
 CRLF_COUNT=0
+CR_HEADER=false
+CR_ROW_COUNT=0
 while IFS= read -r line || [[ -n $line ]]; do
 	LINE_NO=$((LINE_NO + 1))
 	if [[ $line == *$'\r' ]]; then
 		line=${line%$'\r'}
 		CRLF_COUNT=$((CRLF_COUNT + 1))
 	fi
+	# A CR with no LF after it is a classic-Mac ending (or a stray byte):
+	# in the header it makes the whole sheet one line, and in a data line
+	# it merges rows that no later split would ever see.
+	if [[ $line == *$'\r'* ]]; then
+		if ((LINE_NO == 1)); then
+			CR_HEADER=true
+		else
+			CR_ROW_COUNT=$((CR_ROW_COUNT + 1))
+		fi
+	fi
 	if ((LINE_NO == 1)); then
 		HEADER=$line
+		# The probe above stripped the BOM for its emptiness check;
+		# strip it here too so Structure sees the real first column.
+		HEADER=${HEADER#$'\xEF\xBB\xBF'}
 		continue
 	fi
 	# Blank or whitespace-only lines carry no sample data and are not rows.
@@ -320,7 +358,12 @@ header_commas=$((${#HEADER} - ${#header_commas}))
 header_tabs=${HEADER//$'\t'/}
 header_tabs=$((${#HEADER} - ${#header_tabs}))
 ROW_CHECKS=false
-if ((header_commas > 0 && header_tabs > 0)); then
+# CR-only endings read the whole sheet as one line: the "header" is the
+# file, so there is no honest delimiter to sniff or parse.
+if [[ $CR_HEADER == true ]]; then
+	check fail 'CR-only line endings (classic Mac); convert the sheet to LF or CRLF'
+	check skip 'sheet not parsed further: the sheet reads as a single line'
+elif ((header_commas > 0 && header_tabs > 0)); then
 	check fail 'header is ambiguous: it contains both comma and tab delimiters'
 	check skip 'sheet not parsed further: no single delimiter could be honored'
 elif ((header_commas > 0)); then
@@ -371,23 +414,38 @@ if [[ $ROW_CHECKS == true ]]; then
 		check ok "header parsed: $HEADER_FIELD_COUNT columns (${HEADER_FIELDS[*]})"
 	fi
 
-	# S5: line endings and quoting. Quoted CSV is refused honestly rather
-	# than split wrong: one FAIL, then no row checks at all.
+	# S5: line endings, byte marks, and quoting. A NUL byte, a CR inside
+	# a data line, or quoted CSV is refused honestly rather than linted
+	# wrong: one FAIL, then no row checks at all. Quotes only matter in
+	# CSV — in TSV a raw " is an ordinary character the split honors.
 	QUOTE_LINE=0
-	if [[ $HEADER == *\"* ]]; then
-		QUOTE_LINE=1
-	elif ((${#ROWS[@]} > 0)); then
-		for i in "${!ROWS[@]}"; do
-			if [[ ${ROWS[$i]} == *\"* ]]; then
-				QUOTE_LINE=${ROW_LINE_NOS[$i]}
-				break
-			fi
-		done
+	if [[ $DELIM == ',' ]]; then
+		if [[ $HEADER == *\"* ]]; then
+			QUOTE_LINE=1
+		elif ((${#ROWS[@]} > 0)); then
+			for i in "${!ROWS[@]}"; do
+				if [[ ${ROWS[$i]} == *\"* ]]; then
+					QUOTE_LINE=${ROW_LINE_NOS[$i]}
+					break
+				fi
+			done
+		fi
 	fi
 	if ((CRLF_COUNT > 0)); then
 		check warn "CRLF line endings in $CRLF_COUNT line(s); read as LF"
 	fi
-	if ((QUOTE_LINE > 0)); then
+	if [[ $BOM_PRESENT == true ]]; then
+		check warn 'UTF-8 BOM on line 1; stripped before parsing'
+	fi
+	if ((NUL_LINE > 0)); then
+		check fail "NUL byte on line $NUL_LINE; the sheet must be plain text"
+		check skip 'row checks skipped: line reads drop NUL bytes silently'
+		ROW_CHECKS=false
+	elif ((CR_ROW_COUNT > 0)); then
+		check fail "CR line endings without LF in $CR_ROW_COUNT data line(s); convert the sheet to LF or CRLF"
+		check skip 'row checks skipped: CR-terminated rows read as merged lines'
+		ROW_CHECKS=false
+	elif ((QUOTE_LINE > 0)); then
 		check fail "quoted fields are not supported; convert the sheet to TSV (first quote on line $QUOTE_LINE)"
 		check skip 'row checks skipped: quoted CSV cannot be split honestly'
 		ROW_CHECKS=false
@@ -575,7 +633,12 @@ if [[ $ROW_CHECKS == true ]]; then
 	if [[ $ID_PRESENT == true ]]; then
 		id_index=${COL_INDEX["$ID_COLUMN"]}
 
-		# I5: Nextflow tolerates more, so unsafe characters warn only.
+		# I5: Nextflow tolerates more, so unsafe characters warn only. The
+		# match runs under LC_ALL=C because bracket ranges follow the
+		# collation: in en_US.UTF-8, [A-Za-z0-9] accepts 'café', which
+		# would let this sheet pass on a UTF-8 desktop and warn in CI.
+		saved_lc_all=${LC_ALL-}
+		LC_ALL=C
 		bad_ids=()
 		for ((i = 0; i < ${#ROWS[@]}; i++)); do
 			split_row_checked "${ROWS[$i]}"
@@ -590,6 +653,7 @@ if [[ $ROW_CHECKS == true ]]; then
 				bad_ids+=("'$id' (line ${ROW_LINE_NOS[$i]})")
 			fi
 		done
+		LC_ALL=$saved_lc_all
 		if ((${#bad_ids[@]})); then
 			examples=''
 			for ((i = 0; i < ${#bad_ids[@]}; i++)); do
@@ -698,13 +762,13 @@ if [[ $ROW_CHECKS == true ]]; then
 					examples+="${examples:+, }${p4_rows[$i]}"
 				fi
 			done
-			msg="${#p4_rows[@]} row(s) list the same file in fastq_1 and fastq_2; first: $examples"
+			msg="${#p4_rows[@]} row(s) repeat the same value in fastq_1 and fastq_2; first: $examples"
 			if ((${#p4_rows[@]} > 3)); then
 				msg+=", and $((${#p4_rows[@]} - 3)) more"
 			fi
 			check fail "$msg"
 		else
-			check ok 'no row lists the same file as fastq_1 and fastq_2'
+			check ok 'no row repeats the same value in fastq_1 and fastq_2'
 		fi
 
 		# P5
@@ -736,15 +800,25 @@ if [[ $ROW_CHECKS == true ]]; then
 			declare -A ref_raw=()
 			declare -A ref_seen=()
 			overlap_files=()
+			same_row_files=()
 			# Register one resolved file reference. When a later row
 			# reaches the same file with a different spelling, that is
 			# P6's expansion overlap; equal spellings are P5's duplicate
-			# value finding and are not repeated here.
+			# value finding and are not repeated here. One row reaching
+			# the same file from both columns under different spellings
+			# is P4's same-file-twice finding seen through a wildcard,
+			# which a raw-string comparison cannot catch.
 			register_ref() {
 				local path=$1 row=$2 line_no=$3 raw=$4
 				if [[ -n ${ref_owner["$path"]+set} ]]; then
-					if [[ ${ref_owner["$path"]} != "$row" && ${ref_raw["$path"]} != "$raw" && -z ${ref_seen["$path"]+set} ]]; then
-						ref_seen["$path"]=1
+					if [[ ${ref_raw["$path"]} == "$raw" || -n ${ref_seen["$path"]+set} ]]; then
+						return
+					fi
+					ref_seen["$path"]=1
+					if [[ ${ref_owner["$path"]} == "$row" ]]; then
+						same_row_files+=("line $line_no ('${ref_raw["$path"]}', '$raw')")
+						log DEBUG "same-row reference: $path" || :
+					else
 						overlap_files+=("$path (lines ${ref_line["$path"]}, $line_no)")
 						log DEBUG "reference overlap: $path" || :
 					fi
@@ -835,7 +909,20 @@ if [[ $ROW_CHECKS == true ]]; then
 				fi
 				check fail "$msg"
 			fi
-			if ((${#glob_bad[@]} == 0 && ${#overlap_files[@]} == 0)); then
+			if ((${#same_row_files[@]})); then
+				examples=''
+				for ((i = 0; i < ${#same_row_files[@]}; i++)); do
+					if ((i < 3)); then
+						examples+="${examples:+, }${same_row_files[$i]}"
+					fi
+				done
+				msg="${#same_row_files[@]} row(s) resolve fastq_1 and fastq_2 to the same file; first: $examples"
+				if ((${#same_row_files[@]} > 3)); then
+					msg+=", and $((${#same_row_files[@]} - 3)) more"
+				fi
+				check fail "$msg"
+			fi
+			if ((${#glob_bad[@]} == 0 && ${#overlap_files[@]} == 0 && ${#same_row_files[@]} == 0)); then
 				if ((glob_cells > 0)); then
 					check ok "all $glob_cells wildcard cell(s) expand to a single file with no overlap"
 				else

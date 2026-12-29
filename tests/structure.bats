@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 
 # Structure checks: delimiter sniffing (S2), header problems (S3), row field
-# counts (S4), and line endings/quoting (S5), plus the two refusal paths that
-# stop the sheet from being parsed at all.
+# counts (S4), and the S5 byte-level refusals (NUL bytes, stray CR, quoted
+# CSV), plus the paths that stop the sheet from being parsed at all.
 
 bats_require_minimum_version 1.5.0
 
@@ -124,4 +124,67 @@ setup() {
 	# the short row's shifted values invent nothing.
 	[[ "$output" == *"[ OK ] all 1 sample IDs are unique"* ]]
 	[[ "$output" == *"[ OK ] fastq_1 is populated in every row"* ]]
+}
+
+@test "a UTF-8 BOM is stripped so the first column still matches" {
+	# Excel exports carry a BOM; without stripping it the first field
+	# reads as BOM+sample, I1 fails, and the table prints a clean
+	# 'sample' header right above the contradiction.
+	printf '\xEF\xBB\xBFsample,fastq_1,fastq_2\ns1,a.fq.gz,b.fq.gz\n' \
+		>"$BATS_TEST_TMPDIR/bom.csv"
+	run bash "$LINT" --no-files "$BATS_TEST_TMPDIR/bom.csv"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"[WARN] UTF-8 BOM on line 1; stripped before parsing"* ]]
+	[[ "$output" == *"[ OK ] header parsed: 3 columns (sample fastq_1 fastq_2)"* ]]
+	[[ "$output" == *"[ OK ] required column(s) present: sample, fastq_1, fastq_2"* ]]
+}
+
+@test "a raw quote in TSV data is an ordinary character" {
+	# Quotes delimit fields only in CSV: a TSV split honors them
+	# literally, so refusing would tell a TSV user to convert to TSV.
+	printf 'sample\tfastq_1\tfastq_2\ns1\t"weird.fq.gz"\tb.fq.gz\n' \
+		>"$BATS_TEST_TMPDIR/quoted.tsv"
+	run bash "$LINT" --no-files "$BATS_TEST_TMPDIR/quoted.tsv"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"[ OK ] header delimiter: tab (TSV)"* ]]
+	[[ "$output" == *"[ OK ] all 1 data rows have 3 fields"* ]]
+	[[ "$output" != *"[FAIL] quoted fields"* ]]
+	[[ "$output" != *"[SKIP] row checks skipped"* ]]
+}
+
+@test "CR-only line endings refuse the sheet instead of misreading it" {
+	# Classic-Mac endings read the whole file as one line: without the
+	# refusal the sheet parses as header-only and can exit 0.
+	printf 'sample,fastq_1,fastq_2\rs1,a.fq.gz,b.fq.gz\rs2,c.fq.gz,d.fq.gz\r' \
+		>"$BATS_TEST_TMPDIR/cr-only.csv"
+	run bash "$LINT" --no-files "$BATS_TEST_TMPDIR/cr-only.csv"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"[FAIL] CR-only line endings (classic Mac); convert the sheet to LF or CRLF"* ]]
+	[[ "$output" == *"[SKIP] sheet not parsed further: the sheet reads as a single line"* ]]
+	[[ "$output" != *"Sample identifiers"* ]]
+	[[ "$output" == *"cr-only.csv preflight: 0 ok, 0 warnings, 1 failed"* ]]
+}
+
+@test "a CR inside a data line fails instead of merging rows" {
+	printf 'sample,fastq_1,fastq_2\ns1,a.fq.gz,b.fq.gz\ns2,c.fq.gz\rs2b,d.fq.gz\n' \
+		>"$BATS_TEST_TMPDIR/cr-row.csv"
+	run bash "$LINT" --no-files "$BATS_TEST_TMPDIR/cr-row.csv"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"[FAIL] CR line endings without LF in 1 data line(s); convert the sheet to LF or CRLF"* ]]
+	[[ "$output" == *"[SKIP] row checks skipped: CR-terminated rows read as merged lines"* ]]
+	[[ "$output" != *"Sample identifiers"* ]]
+	[[ "$output" == *"cr-row.csv preflight: 2 ok, 0 warnings, 1 failed"* ]]
+}
+
+@test "a NUL byte fails with its line instead of vanishing" {
+	# Bash read drops NUL silently: without the probe the checks would
+	# validate the mutated value 'ab.fq.gz' and pass the sheet clean.
+	printf 'sample,fastq_1,fastq_2\ns1,a\x00b.fq.gz,c.fq.gz\n' \
+		>"$BATS_TEST_TMPDIR/nul.csv"
+	run bash "$LINT" --no-files "$BATS_TEST_TMPDIR/nul.csv"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"[FAIL] NUL byte on line 2; the sheet must be plain text"* ]]
+	[[ "$output" == *"[SKIP] row checks skipped: line reads drop NUL bytes silently"* ]]
+	[[ "$output" != *"Sample identifiers"* ]]
+	[[ "$output" == *"nul.csv preflight: 2 ok, 0 warnings, 1 failed"* ]]
 }

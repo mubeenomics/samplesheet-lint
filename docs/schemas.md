@@ -61,7 +61,8 @@ other column you need checked.
 ## Delimiters and shape
 
 The sheet must be one consistent delimiter — all comma (CSV) or all tab (TSV)
-— with the header on the first line. Mixed or single-column headers fail S2;
-quoted CSV fields fail S5 with a convert-to-TSV hint. See
+— with the header on the first line and LF or CRLF line endings. Mixed or
+single-column headers fail S2, and CR-only endings fail S2 because the sheet
+reads as one line; quoted CSV fields fail S5 with a convert-to-TSV hint. See
 [checks.md](checks.md#structure-always-runs) and [design.md](design.md) for
 why.

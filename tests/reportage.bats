@@ -96,3 +96,19 @@ setup() {
 	[[ "$output" == *"[ OK ] header delimiter: comma (CSV)"* ]]
 	[[ "$stderr" == "" ]]
 }
+
+@test "LOGSHURU_OUTPUT=split routes warnings and failures to stderr" {
+	# INFO-level records (sections, oks, skip, summary) stay on stdout;
+	# WARNING and ERROR records move to stderr at the default split level.
+	run --separate-stderr env LOGSHURU_OUTPUT=split \
+		bash "$LINT" --no-files "$FIXTURES/broken.csv"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"== Structure =="* ]]
+	[[ "$output" == *"[ OK ] header delimiter: comma (CSV)"* ]]
+	[[ "$output" == *"broken.csv preflight: 7 ok, 3 warnings, 5 failed"* ]]
+	[[ "$output" != *"[FAIL]"* ]]
+	[[ "$output" != *"[WARN]"* ]]
+	[[ "$stderr" == *"[WARN] 1 field(s) have leading or trailing whitespace; first: line 4 column 'sample'"* ]]
+	[[ "$stderr" == *"[FAIL] 1 duplicate sample ID(s); first: 's1' (lines 2, 3)"* ]]
+	[[ "$stderr" != *"[ OK ]"* ]]
+}

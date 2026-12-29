@@ -117,7 +117,7 @@ samplesheet-lint --no-files examples/paired-broken.csv  # exit 1
 
 | Section | Checks | Examples of what fails |
 | --- | --- | --- |
-| Structure | S1–S5 | Mixed delimiters, duplicate columns, ragged rows, quoted CSV |
+| Structure | S1–S5 | Mixed delimiters, duplicate columns, ragged rows, corrupt bytes (BOM, NUL, CR), quoted CSV |
 | Sample identifiers | I1–I5 | Missing `sample`, duplicate/empty IDs, whitespace, charset |
 | Read pairs | P1–P8 | Empty R1/R2, count mismatch, shared FASTQs, bad globs, missing files |
 | Generic | G1–G2 | `--require` empty cells, `--unique` duplicate values |

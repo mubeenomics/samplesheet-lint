@@ -94,6 +94,8 @@ setup() {
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"Usage: samplesheet-lint.sh [options] SAMPLESHEET"* ]]
 	[[ "$output" == *"--strict"* ]]
+	[[ "$output" == *"--version, -V"* ]]
+	[[ "$output" == *"--help, -h"* ]]
 	[[ "$stderr" == "" ]]
 }
 

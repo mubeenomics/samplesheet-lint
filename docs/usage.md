@@ -10,7 +10,8 @@ Usage: samplesheet-lint [options] SAMPLESHEET
   --no-files          Skip file-existence and glob-expansion checks
   --files-root DIR    Base directory for relative paths (default: sheet directory)
   --json              Emit JSON Lines (shorthand for LOGSHURU_FORMAT=json)
-  --version           Print the version and exit
+  --version, -V       Print the version and exit
+  --help, -h          Print this usage and exit
 Exit: 0 clean (warnings pass unless --strict), 1 failed checks, 2 usage error.
 ```
 

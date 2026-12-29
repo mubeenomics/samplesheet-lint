@@ -44,7 +44,7 @@ setup() {
 		>"$BATS_TEST_TMPDIR/p4.csv"
 	run bash "$LINT" --no-files "$BATS_TEST_TMPDIR/p4.csv"
 	[ "$status" -eq 1 ]
-	[[ "$output" == *"[FAIL] 1 row(s) list the same file in fastq_1 and fastq_2; first: line 2 ('a_R1_001.fastq.gz')"* ]]
+	[[ "$output" == *"[FAIL] 1 row(s) repeat the same value in fastq_1 and fastq_2; first: line 2 ('a_R1_001.fastq.gz')"* ]]
 	# One row twice is P4's finding; P5 counts rows, not cells.
 	[[ "$output" == *"[ OK ] every FASTQ value is referenced by a single row"* ]]
 }
@@ -133,4 +133,19 @@ setup() {
 	run bash "$LINT" --no-files "$BATS_TEST_TMPDIR/no-mark.csv"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"[ OK ] R1/R2 filename orientation is consistent"* ]]
+}
+
+@test "a glob and a literal resolving to one file in one row fail" {
+	# P4 compares raw strings and P6b only looks across rows, so a
+	# wildcard collapsing onto its own row's literal used to pass clean.
+	printf 'x' >"$BATS_TEST_TMPDIR/a.fq.gz"
+	printf 'sample,fastq_1,fastq_2\ns1,a*.fq.gz,a.fq.gz\n' \
+		>"$BATS_TEST_TMPDIR/same-row.csv"
+	run bash "$LINT" "$BATS_TEST_TMPDIR/same-row.csv"
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"[FAIL] 1 row(s) resolve fastq_1 and fastq_2 to the same file; first: line 2 ('a*.fq.gz', 'a.fq.gz')"* ]]
+	# P4's own record stays honest about spelling, and the P6 success
+	# record must not claim the expansion was collision-free.
+	[[ "$output" == *"[ OK ] no row repeats the same value in fastq_1 and fastq_2"* ]]
+	[[ "$output" != *"wildcard cell(s) expand to a single file"* ]]
 }

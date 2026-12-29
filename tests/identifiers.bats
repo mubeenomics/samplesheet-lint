@@ -101,3 +101,15 @@ setup() {
 	[[ "$output" == *"[ OK ] required column(s) present: sample"* ]]
 	[[ "$output" != *"Read pairs"* ]]
 }
+
+@test "sample IDs are judged as ASCII regardless of locale" {
+	# Bracket ranges follow the collation: en_US.UTF-8's [A-Za-z0-9]
+	# accepts 'café', which would make this sheet pass on a UTF-8
+	# desktop and warn in CI. The check runs under LC_ALL=C.
+	printf 'sample,fastq_1,fastq_2\ncaf\xc3\xa9,a.fq.gz,b.fq.gz\n' \
+		>"$BATS_TEST_TMPDIR/utf8-id.csv"
+	run env LC_ALL=en_US.UTF-8 bash "$LINT" --no-files "$BATS_TEST_TMPDIR/utf8-id.csv"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"[WARN] 1 sample ID(s) outside [A-Za-z0-9][A-Za-z0-9._-]*; first: 'café' (line 2)"* ]]
+	[[ "$output" != *"all 1 sample IDs match"* ]]
+}

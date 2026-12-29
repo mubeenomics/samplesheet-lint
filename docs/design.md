@@ -10,16 +10,26 @@ pipeline will choke on. So the parser does only what it can do honestly:
   sniffed, the delimiter is fixed for the whole file.
 - **No RFC 4180 CSV parser.** A quoted field means embedded delimiters, and
   splitting it with `IFS` would silently shift every later column. Any `"` in
-  a field fails S5 with the first quote's line number and a concrete
+  a CSV field fails S5 with the first quote's line number and a concrete
   remediation: *convert the sheet to TSV*. TSV's rule (a tab is a separator, a
-  newline ends a row) is what `bash` can honor without a real parser, and it
-  covers every sheet the nf-core/Nextflow ecosystem actually ships.
+  newline ends a row, a quote is data) is what `bash` can honor without a real
+  parser, and it covers every sheet the nf-core/Nextflow ecosystem actually
+  ships — which is why the quote check applies to CSV only.
 - **Trailing empty fields are padded from the delimiter count.** Bash's
   `read` drops trailing empty fields under a non-whitespace IFS; without the
   pad, `s1,GRCh38,` would read as two fields and S4 would fail an honest row.
 - **CRLF is tolerated, not normalized away silently.** A trailing `\r` breaks
   string comparisons downstream, so the read strips it *and* records a WARN —
   the sheet is usable, but you should know.
+- **Bytes that cannot be read honestly stop the sheet.** A NUL byte vanishes
+  in every `read`, so the checks would validate a mutated copy of the sheet:
+  S5 fails with the NUL's line number instead. A CR with no LF after it is a
+  classic-Mac ending — in the header the whole sheet reads as one line and S2
+  refuses before a delimiter is even sniffed; inside a data line it merges
+  rows, and S5 refuses.
+- **A UTF-8 BOM is stripped and reported**, the way CRLF is: Excel exports
+  carry one, the first column still reads as `sample`, and the WARN says the
+  strip happened rather than hiding it.
 - **Blank lines are not rows**, and misaligned rows (S4) are skipped by every
   column check: a short row's values are shifted, and reporting findings from
   shifted values would invent problems the sheet doesn't have.
@@ -31,10 +41,10 @@ ecosystem's rule of thumb:
 
 - **FAIL** when the pipeline would break or silently do the wrong thing:
   duplicate sample IDs, cross-row FASTQ reuse (P5), missing files, ragged
-  rows.
+  rows, and sheets whose bytes cannot be read honestly (NUL, CR-only).
 - **WARN** when a human should look but nothing is provably wrong: CRLF
-  endings, whitespace at field edges, charset deviations Nextflow tolerates,
-  a suspicious R1/R2 filename orientation.
+  endings, a stripped UTF-8 BOM, whitespace at field edges, charset
+  deviations Nextflow tolerates, a suspicious R1/R2 filename orientation.
 - **SKIP** when a check was deliberately not run (`--no-files`) — never a
   silent omission; the table says so.
 
