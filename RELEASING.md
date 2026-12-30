@@ -20,8 +20,10 @@ There is no in-repo changelog file; the published release notes and the commit
 history are the change record. Check-catalog changes belong in
 [docs/checks.md](docs/checks.md) in the same commit as the behavior change.
 
-The shipped artifact is a single Bash script plus a checksum: no image, no
-container, no runtime dependencies beyond Bash 4.2.
+The shipped artifacts are two Bash scripts plus a checksum —
+`samplesheet-lint.sh`, its vendored `logshuru.sh`, and `SHA256SUMS` — so the
+installed layout needs no checkout: no image, no container, no runtime
+dependencies beyond Bash 4.2.
 
 ## Prepare
 
@@ -43,16 +45,19 @@ Only create/push tags or publish a GitHub release when explicitly requested.
 Use an annotated version tag pointing at the verified release commit. Do not
 move an existing release tag to different contents.
 
-From that exact commit, produce the checksum asset:
+From that exact commit, produce the checksum assets:
 
 ```bash
-sha256sum samplesheet-lint.sh > SHA256SUMS
-sha256sum --check --strict SHA256SUMS
+stage=$(mktemp -d)
+cp samplesheet-lint.sh lib/logshuru/logshuru.sh "$stage/"
+(cd "$stage" && sha256sum samplesheet-lint.sh logshuru.sh > SHA256SUMS)
+(cd "$stage" && sha256sum --check --strict SHA256SUMS)
 bash samplesheet-lint.sh --version
 ```
 
-Publish `samplesheet-lint.sh` and `SHA256SUMS` as release assets using GitHub
-CLI (`gh release create` or `gh release upload`). Release notes should contain:
+Publish `samplesheet-lint.sh`, `logshuru.sh` (the vendored copy), and
+`SHA256SUMS` as release assets using GitHub CLI (`gh release create` or `gh
+release upload`). Release notes should contain:
 
 - The version, full commit SHA, supported Bash minimum (4.2), and migration
   notes.
@@ -65,20 +70,21 @@ a development snapshot or checksum a different working-tree copy.
 
 ## Update the README install pin
 
-The README's install block pins the release URL and the script's SHA-256. In
-the same release cycle:
+The README's install block pins the versioned release URLs and installs both
+the script and the vendored logshuru copy. In the same release cycle:
 
-1. Copy the checksum from the release commit's `SHA256SUMS` into the README
-   block.
-2. Confirm the versioned URL matches the tag.
+1. Confirm the versioned URLs match the tag.
+2. Confirm the block installs both files at the paths the script resolves:
+   `~/.local/bin/samplesheet-lint` and
+   `~/.local/share/samplesheet-lint/logshuru/logshuru.sh`.
 
 Only then announce the release as installable and verified.
 
 ## Verify the published installation
 
-1. Download `samplesheet-lint.sh` and `SHA256SUMS` from that specific
-   version's release assets into a clean temporary directory and verify with
-   `sha256sum --check --strict SHA256SUMS`.
+1. Download `samplesheet-lint.sh`, `logshuru.sh`, and `SHA256SUMS` from that
+   specific version's release assets into a clean temporary directory and
+   verify with `sha256sum --check --strict SHA256SUMS`.
 2. Run the installed tool: `--version` reports the release version, a clean
    sheet exits 0, and a broken one exits 1 with the expected tally.
 3. Follow every documentation link in the release notes at the new tag; each

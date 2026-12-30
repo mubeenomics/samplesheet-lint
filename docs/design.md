@@ -84,9 +84,12 @@ should produce a readable report, not a wall. The uncapped lists are one
   the environment is provisioned; `curl | bash`-installed Python or jq
   dependencies would be one broken venv away from not running at all. jq
   appears only in the *tests*, as an independent oracle for JSON mode.
-- **Distribution is the script plus a checksum.** Release assets are
-  `samplesheet-lint.sh` and `SHA256SUMS`; the README's install block verifies
-  the download before `install -m 755`.
+- **Distribution is the script, its vendored report layer, and a checksum.**
+  Release assets are `samplesheet-lint.sh`, `logshuru.sh` (the byte-for-byte
+  vendored copy), and `SHA256SUMS`; the README's install block verifies both
+  downloads before `install -m 755` puts the script in `~/.local/bin` and the
+  vendored copy in `~/.local/share/samplesheet-lint/logshuru/`, the second
+  path the script resolves.
 
 ## Report provenance
 

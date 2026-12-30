@@ -37,24 +37,26 @@ other runtime dependencies.
 
 ## Install
 
-Download and verify the versioned release before installing in your user-local
-bin directory. Run this block in Bash:
+Download and verify the versioned release before installing: the script in
+your user-local bin directory, its vendored logshuru copy in the data
+directory. Run this block in Bash:
 
 ```bash
 (
     set -euo pipefail
     download_dir=$(mktemp -d)
     trap 'rm -rf -- "$download_dir"' EXIT
-    curl --fail --silent --show-error --location \
-        https://github.com/mubeenomics/samplesheet-lint/releases/download/v1.0.0/samplesheet-lint.sh \
-        --output "$download_dir/samplesheet-lint.sh"
-    curl --fail --silent --show-error --location \
-        https://github.com/mubeenomics/samplesheet-lint/releases/download/v1.0.0/SHA256SUMS \
-        --output "$download_dir/SHA256SUMS"
+    release=https://github.com/mubeenomics/samplesheet-lint/releases/download/v1.0.0
+    for asset in samplesheet-lint.sh logshuru.sh SHA256SUMS; do
+        curl --fail --silent --show-error --location \
+            "$release/$asset" --output "$download_dir/$asset"
+    done
     cd "$download_dir"
     sha256sum --check --strict SHA256SUMS
-    mkdir -p "$HOME/.local/bin"
+    mkdir -p "$HOME/.local/bin" "$HOME/.local/share/samplesheet-lint/logshuru"
     install -m 755 samplesheet-lint.sh "$HOME/.local/bin/samplesheet-lint"
+    install -m 755 logshuru.sh \
+        "$HOME/.local/share/samplesheet-lint/logshuru/logshuru.sh"
 )
 ```
 
