@@ -52,8 +52,8 @@ FASTQ tree under `tests/fixtures/files/` for the file checks.
 | --- | --- |
 | `tests/arguments.bats` | Flags, `--`, the exit-2 class (missing/empty/unparseable sheets), help, version |
 | `tests/structure.bats` | Delimiter sniffing, header problems, row field counts, CRLF/quoting, stop rules, S4-row skipping |
-| `tests/identifiers.bats` | I1–I5 including the `--allow-duplicates` downgrade and `--strict` promotion |
-| `tests/pairs.bats` | P1–P8: empties, counts, cross-row reuse, globs, existence, `--files-root`, orientation |
+| `tests/identifiers.bats` | I1-I5 including the `--allow-duplicates` downgrade and `--strict` promotion |
+| `tests/pairs.bats` | P1-P8: empties, counts, cross-row reuse, globs, existence, `--files-root`, orientation |
 | `tests/generic.bats` | `--require`/`--unique` behavior, missing columns, both flags together |
 | `tests/reportage.bats` | Section order, summary label, tally accuracy, finding caps, `LOGSHURU_FILE` audit copies |
 | `tests/json.bats` | `--json` record shape, status/severity mapping, framing, exit-status contract |
@@ -74,6 +74,10 @@ exclusions apply to the tool itself.
 Shell and Bats files use tabs (four-column display width), LF endings, a final
 newline, and no trailing whitespace. [`.editorconfig`](.editorconfig) records
 these settings. Other layout follows shfmt defaults.
+
+Prose and comments use ASCII punctuation only: no em dashes (U+2014) or en
+dashes (U+2013). Rework the sentence with commas, parentheses, semicolons, or
+colons instead. CI rejects both characters.
 
 Check without modifying files:
 
@@ -103,6 +107,11 @@ done
 shellcheck samplesheet-lint.sh tests/*.bats tests/*.bash
 shfmt -ln bash -d samplesheet-lint.sh tests/*.bash
 shfmt -ln bats -d tests/*.bats
+em=$'\u2014' en=$'\u2013'
+if grep -rIn -e "$em" -e "$en" --exclude-dir=.git .; then
+    printf 'Em/en dashes found; rework with ASCII punctuation\n' >&2
+    exit 1
+fi
 bats tests
 ```
 
@@ -115,10 +124,11 @@ code or its behavior changes.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on push, pull
 request, and manual dispatch. The Ubuntu 22.04 checks job runs the syntax,
-ShellCheck, Bash/Bats formatting, and Bats commands above as separate steps.
+ShellCheck, Bash/Bats formatting, typographic-dash, and Bats commands above as
+separate steps.
 
 Runtime jobs build Bash 4.2, 4.4, and 5.2 from pinned GNU archives and run
-syntax checks plus the full suite — the 4.2 floor stays honest. The macOS job
+syntax checks plus the full suite; the 4.2 floor stays honest. The macOS job
 runs the suite under Homebrew Bash with BSD `date` and `jq`.
 
 All downloaded tools/source archives are checked against pinned SHA-256 hashes

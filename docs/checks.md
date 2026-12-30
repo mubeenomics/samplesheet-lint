@@ -36,7 +36,7 @@ record exists.
 | ID | Severity | Condition | Remediation |
 | --- | --- | --- | --- |
 | S1 | exit 2 | Sheet missing, unreadable, empty, or its first line blank | Fix the path or the file; this fails at argument time, before any logging |
-| S2 | fail | A NUL byte anywhere in the sheet — a UTF-16 export is a NUL sheet, not a delimiter-less one | Re-export the sheet as plain text; line reads drop NUL silently |
+| S2 | fail | A NUL byte anywhere in the sheet (a UTF-16 export is a NUL sheet, not a delimiter-less one) | Re-export the sheet as plain text; line reads drop NUL silently |
 | S2 | fail | Header mixes `,` and `\t`, or contains neither delimiter | Save the sheet as pure CSV or pure TSV; a single-column sheet is not a sheet |
 | S2 | fail | CR-only (classic Mac) line endings: the whole sheet reads as one line | Convert the sheet to LF or CRLF |
 | S2 | fail | A stray CR inside an otherwise LF-separated header | Remove the CR or convert the sheet to LF or CRLF |
@@ -45,7 +45,7 @@ record exists.
 | S5 | warn | CRLF line endings (read as LF) | None needed; convert to LF if other tools complain |
 | S5 | warn | UTF-8 BOM on line 1 (stripped before parsing) | None needed; re-save without a BOM if another tool chokes |
 | S5 | fail | A CR without LF inside a data line | Convert to LF or CRLF; CR-terminated rows read as merged lines |
-| S5 | fail | A `"` in a CSV field — quoted CSV cannot be split honestly | Convert the sheet to TSV (the message names the first quote's line); TSV quotes are literal and pass |
+| S5 | fail | A `"` in a CSV field; quoted CSV cannot be split honestly | Convert the sheet to TSV (the message names the first quote's line); TSV quotes are literal and pass |
 
 Records: `header delimiter: comma (CSV)` / `tab (TSV)`,
 `header parsed: N columns (...)`, `header problems: ...`,
@@ -53,7 +53,7 @@ Records: `header delimiter: comma (CSV)` / `tab (TSV)`,
 `all N data rows have M fields`, `no data rows (header only)`.
 
 **Stop rules:** an S2 failure emits `sheet not parsed further: ...` and nothing
-downstream runs — no delimiter, a NUL byte, or a header line that cannot be
+downstream runs: no delimiter, a NUL byte, or a header line that cannot be
 read honestly means no honest row. A row-level refusal (stray CR in a data
 line, quoted CSV) emits `row checks skipped: ...`; only Structure runs.
 Misaligned rows (S4) are skipped by every column check, so a short row's
@@ -80,7 +80,7 @@ both `fastq_1` and `fastq_2` present).
 | P2 | fail | A row has an empty `fastq_2` while other rows are populated | Fill it, or make the whole column empty for single-end data |
 | P3 | fail | Nonempty `fastq_1`/`fastq_2` totals disagree | Align the columns; both counts are in the message |
 | P4 | fail | The same value appears as both `fastq_1` and `fastq_2` in one row | Swap in the real R2 |
-| P5 | fail | One FASTQ value is referenced by more than one row | Give each row its own files — the classic nf-core killer |
+| P5 | fail | One FASTQ value is referenced by more than one row | Give each row its own files (the classic nf-core killer) |
 | P6 | fail | A wildcard cell expands to 0 or 2+ files, its expansion is also referenced by another row, or one row's two cells resolve to the same file | Fix the pattern or the duplicate reference |
 | P7 | fail | A referenced file does not exist under the files root | Create it, fix the path, or pass `--no-files` |
 | P8 | warn | Filename orientation disagrees (`_1`/`_2`, `R1`/`R2` markers) | Check for swapped R1/R2; only clear markers judge a row |
@@ -95,7 +95,7 @@ Records: `fastq_1 is populated in every row`,
 `R1/R2 filename orientation is consistent`.
 
 **Gates:** `--no-files` replaces P6 and P7 with one
-`file checks skipped: --no-files` record — the flag is for CI and sheets whose
+`file checks skipped: --no-files` record; the flag is for CI and sheets whose
 files live on another machine, and it also skips the resolution-based
 findings, which need the filesystem to judge. P5 counts *rows*, not cells: the
 same file twice in one row is P4's finding.

@@ -20,8 +20,8 @@ There is no in-repo changelog file; the published release notes and the commit
 history are the change record. Check-catalog changes belong in
 [docs/checks.md](docs/checks.md) in the same commit as the behavior change.
 
-The shipped artifacts are two Bash scripts plus a checksum —
-`samplesheet-lint.sh`, its vendored `logshuru.sh`, and `SHA256SUMS` — so the
+The shipped artifacts are two Bash scripts plus a checksum
+(`samplesheet-lint.sh`, its vendored `logshuru.sh`, and `SHA256SUMS`), so the
 installed layout needs no checkout: no image, no container, no runtime
 dependencies beyond Bash 4.2.
 
@@ -33,7 +33,7 @@ dependencies beyond Bash 4.2.
    `tests/arguments.bats` to the release version without `v`.
 3. Run all checks in [CONTRIBUTING.md](CONTRIBUTING.md#running-all-checks):
    Bash syntax, ShellCheck, both shfmt passes, and the full Bats suite. The
-   suite must be green under Bash 4.2, 4.4, and 5.2 — build them locally or
+   suite must be green under Bash 4.2, 4.4, and 5.2; build them locally or
    confirm the hosted workflow passes for the release commit.
 4. Review `git status`, the full diff, and recent history; commit the
    finalized release changes when authorized. Record the full 40-character

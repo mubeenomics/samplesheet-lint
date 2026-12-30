@@ -14,16 +14,16 @@ pipeline will choke on. So the parser does only what it can do honestly:
   remediation: *convert the sheet to TSV*. TSV's rule (a tab is a separator, a
   newline ends a row, a quote is data) is what `bash` can honor without a real
   parser, and it covers every sheet the nf-core/Nextflow ecosystem actually
-  ships — which is why the quote check applies to CSV only.
+  ships, which is why the quote check applies to CSV only.
 - **Trailing empty fields are padded from the delimiter count.** Bash's
   `read` drops trailing empty fields under a non-whitespace IFS; without the
   pad, `s1,GRCh38,` would read as two fields and S4 would fail an honest row.
 - **CRLF is tolerated, not normalized away silently.** A trailing `\r` breaks
-  string comparisons downstream, so the read strips it *and* records a WARN —
+  string comparisons downstream, so the read strips it *and* records a WARN;
   the sheet is usable, but you should know.
 - **Bytes that cannot be read honestly stop the sheet.** A NUL byte vanishes
   in every `read`, so the checks would validate a mutated copy of the sheet:
-  it refuses at S2, before the delimiter is sniffed — a header that cannot be
+  it refuses at S2, before the delimiter is sniffed: a header that cannot be
   read honestly is never mislabeled "no delimiter" (a UTF-16 sheet is a NUL
   sheet). A CR with no LF after it is a classic-Mac ending: in the header the
   whole sheet reads as one line and S2 refuses (a lone stray CR in an
@@ -47,7 +47,7 @@ ecosystem's rule of thumb:
 - **WARN** when a human should look but nothing is provably wrong: CRLF
   endings, a stripped UTF-8 BOM, whitespace at field edges, charset
   deviations Nextflow tolerates, a suspicious R1/R2 filename orientation.
-- **SKIP** when a check was deliberately not run (`--no-files`) — never a
+- **SKIP** when a check was deliberately not run (`--no-files`), never a
   silent omission; the table says so.
 
 `--strict` promotes WARN to failure for CI. `--allow-duplicates` is the one
@@ -63,7 +63,7 @@ being dropped.
 | 1 | The summary found at least one failure, or `--strict` saw warnings |
 | 2 | Usage error, decided before any logging exists |
 
-The summary tally — not individual records — owns the exit decision, exactly
+The summary tally, not individual records, owns the exit decision, exactly
 like idat2vcf's dry-run preflight: `report_summary "$SHEET preflight"`
 returns 1 iff the failed count is nonzero, and the script exits on that. This
 keeps one source of truth for "did the sheet pass", so text and JSON modes,
@@ -77,7 +77,7 @@ should produce a readable report, not a wall. The uncapped lists are one
 ## Why vendored, single-file
 
 - **The report layer is first-party.** `lib/logshuru/` is a byte-for-byte
-  copy of logshuru v2.3.0 with `SHA256SUMS` and a provenance README — the
+  copy of logshuru v2.3.0 with `SHA256SUMS` and a provenance README: the
   idat2vcf layout. The script finds it beside a checkout first, then at
   `$HOME/.local/share/samplesheet-lint/logshuru/logshuru.sh`.
 - **No runtime dependencies beyond Bash 4.2+.** A preflight tool runs before
@@ -93,8 +93,8 @@ should produce a readable report, not a wall. The uncapped lists are one
 
 ## Report provenance
 
-The table shape — `== Section ==` headers, `[ OK ]/[WARN]/[FAIL]` records, a
-`<label>: N ok, N warnings, N failed` summary — is idat2vcf's dry-run preflight
+The table shape (`== Section ==` headers, `[ OK ]/[WARN]/[FAIL]` records, a
+`<label>: N ok, N warnings, N failed` summary) is idat2vcf's dry-run preflight
 table, implemented through logshuru's `report`/`report_summary` contract. The
 ecosystem shares one report grammar so a reader who knows one tool's preflight
 can read any of them.

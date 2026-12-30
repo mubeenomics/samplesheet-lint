@@ -2,7 +2,7 @@
 
 # Argument handling and usage diagnostics: flags, the exit-2 class (bad
 # flags, unreadable or empty sheets, unparseable headers), help, and
-# version — all decided before any logging exists.
+# version, all decided before any logging exists.
 
 bats_require_minimum_version 1.5.0
 

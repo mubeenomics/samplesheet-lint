@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 # Structure checks: delimiter sniffing (S2), header problems (S3), row field
-# counts (S4), and the byte-level refusals that stop the sheet — NUL bytes
+# counts (S4), and the byte-level refusals that stop the sheet: NUL bytes
 # and CR in the header at S2, stray CR in data lines and quoted CSV at S5.
 
 bats_require_minimum_version 1.5.0

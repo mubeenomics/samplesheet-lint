@@ -7,7 +7,7 @@
 Validate a CSV/TSV sample sheet before any pipeline runs it. One readable
 status table, one summary tally, one trustworthy exit code: catch duplicate
 sample IDs, ragged rows, swapped or missing FASTQs, and broken globs in the
-first second — not three hours into a workflow.
+first second, not three hours into a workflow.
 
 ## Features
 
@@ -26,7 +26,7 @@ first second — not three hours into a workflow.
   [logshuru](https://github.com/mubeenomics/logshuru) v2.3.0, JSON Lines with
   `--json`, audit copies with `LOGSHURU_FILE`.
 - **CI-grade exit codes**: 0 clean (warnings pass), 1 failed checks, 2 usage
-  error — `--strict` promotes warnings.
+  error; `--strict` promotes warnings.
 
 ## Requirements
 
@@ -62,7 +62,7 @@ directory. Run this block in Bash:
 
 On macOS, replace `sha256sum --check --strict` with `shasum -a 256 --check
 --strict`. Add `$HOME/.local/bin` to PATH. To run from a checkout instead,
-clone the repository — the report layer is vendored in `lib/logshuru/` and no
+clone the repository; the report layer is vendored in `lib/logshuru/` and no
 installation is needed:
 
 ```bash
@@ -119,10 +119,10 @@ samplesheet-lint --no-files examples/paired-broken.csv  # exit 1
 
 | Section | Checks | Examples of what fails |
 | --- | --- | --- |
-| Structure | S1–S5 | Mixed delimiters, duplicate columns, ragged rows, corrupt bytes (BOM, NUL, CR), quoted CSV |
-| Sample identifiers | I1–I5 | Missing `sample`, duplicate/empty IDs, whitespace, charset |
-| Read pairs | P1–P8 | Empty R1/R2, count mismatch, shared FASTQs, bad globs, missing files |
-| Generic | G1–G2 | `--require` empty cells, `--unique` duplicate values |
+| Structure | S1-S5 | Mixed delimiters, duplicate columns, ragged rows, corrupt bytes (BOM, NUL, CR), quoted CSV |
+| Sample identifiers | I1-I5 | Missing `sample`, duplicate/empty IDs, whitespace, charset |
+| Read pairs | P1-P8 | Empty R1/R2, count mismatch, shared FASTQs, bad globs, missing files |
+| Generic | G1-G2 | `--require` empty cells, `--unique` duplicate values |
 
 The authoritative per-check conditions, severities, and remediations live in
 [docs/checks.md](docs/checks.md).
@@ -138,7 +138,7 @@ The authoritative per-check conditions, severities, and remediations live in
 ## Documentation
 
 - [Usage](docs/usage.md): CLI, exit codes, environment, JSON recipes, Nextflow preflight integration.
-- [Checks](docs/checks.md): the authoritative check catalog — IDs, severities, remediations.
+- [Checks](docs/checks.md): the authoritative check catalog: IDs, severities, remediations.
 - [Schemas](docs/schemas.md): paired/generic column contracts and auto-detection.
 - [Design](docs/design.md): parsing honesty, severity philosophy, the exit contract.
 - [Examples](examples/README.md): a clean sheet and a broken one with their documented findings.

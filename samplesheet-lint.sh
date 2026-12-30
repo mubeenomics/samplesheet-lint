@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# samplesheet-lint — validate a CSV/TSV sample sheet before any pipeline runs
+# samplesheet-lint: validate a CSV/TSV sample sheet before any pipeline runs
 # ==============================================================================
 # Description: Structure, sample-identifier, read-pair, and user-declared checks
 #              rendered as a readable status table with a summary-driven exit
@@ -172,7 +172,7 @@ fi
 
 # A NUL byte cannot survive a line read: Bash drops it silently and every
 # check would validate a mutated copy of the sheet. Probe before parsing
-# and keep the line it lands on — read -d '' stops at a NUL (status 0) or
+# and keep the line it lands on: read -d '' stops at a NUL (status 0) or
 # at EOF (status 1), and the bytes before it count the lines.
 NUL_LINE=0
 NUL_PREFIX=''
@@ -223,7 +223,7 @@ fi
 # One record per finding. The local warning tally is what --strict promotes:
 # logshuru's counters are private, and report_summary only reports failures.
 # report's own status is deliberately ignored: a failed write (closed pipe,
-# full disk on LOGSHURU_FILE) must not abort the run mid-table — the summary
+# full disk on LOGSHURU_FILE) must not abort the run mid-table; the summary
 # record still runs and still owns the exit status.
 WARNING_COUNT=0
 check() {
@@ -359,7 +359,7 @@ header_tabs=${HEADER//$'\t'/}
 header_tabs=$((${#HEADER} - ${#header_tabs}))
 ROW_CHECKS=false
 # A NUL byte refuses before anything is sniffed: a header that cannot be
-# read honestly has no delimiter worth reporting either — a UTF-16 sheet
+# read honestly has no delimiter worth reporting either: a UTF-16 sheet
 # is a NUL sheet, not a "no delimiter" one.
 if ((NUL_LINE > 0)); then
 	check fail "NUL byte on line $NUL_LINE; the sheet must be plain text"
@@ -426,7 +426,7 @@ if [[ $ROW_CHECKS == true ]]; then
 
 	# S5: line endings, byte marks, and quoting. A CR inside a data line
 	# or quoted CSV is refused honestly rather than linted wrong: one
-	# FAIL, then no row checks at all. Quotes only matter in CSV — in TSV
+	# FAIL, then no row checks at all. Quotes only matter in CSV; in TSV
 	# a raw " is an ordinary character the split honors. A NUL byte or a
 	# CR in the header refuses at S2, before this section can run.
 	QUOTE_LINE=0
